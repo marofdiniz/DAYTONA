@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Daytona · Copiar dados</title>
+<style>
+  :root { --azul: #142544; --borda: #c9d6e3; }
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; background: #eef3f8; color: #1f2937; }
+  main { max-width: 640px; margin: 40px auto; padding: 0 16px; }
+  .card { background: #fdfdfa; border: 1px solid var(--borda); border-radius: 12px; padding: 24px; }
+  h1 { color: var(--azul); margin: 0 0 4px; font-size: 26px; }
+  p { line-height: 1.5; }
+  button { background: var(--azul); color: #fdfdfa; border: 0; border-radius: 8px; padding: 10px 18px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #log { margin-top: 16px; font: 13px/1.5 ui-monospace, Menlo, monospace; background: #f4f7fb; border: 1px solid var(--borda); border-radius: 8px; padding: 12px; white-space: pre-wrap; max-height: 360px; overflow-y: auto; display: none; }
+  .ok { color: #166534; } .erro { color: #991b1b; } .aviso { color: #9a3412; }
+  label { font-size: 14px; display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Copiar dados para o Firebase do Daytona</h1>
+    <p>Esta página lê os dados do Daytona que estão no Firebase da Mille Miglia (imóveis, lançamentos, saldos e anexos) e grava uma cópia no projeto novo <b>daytona-d4af5</b>, com os mesmos códigos. Nada é apagado do projeto antigo.</p>
+    <p id="quem">Entre com sua conta Google para começar.</p>
+    <div id="acoes">
+      <button id="btn-entrar">Entrar com Google</button>
+    </div>
+    <label id="lbl-anexos" style="display:none"><input type="checkbox" id="chk-anexos" checked> Copiar também os anexos (boletos e comprovantes)</label>
+    <div id="log"></div>
+  </div>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+import { getFirestore, collection, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import { getStorage, ref, listAll, getBlob, getMetadata, uploadBytes } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-storage.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+
+const ANTIGO = initializeApp({
+  apiKey: "AIzaSyD9AVrgEJ23nEmZIFyyHin-Qcu_o2aytGM",
+  authDomain: "mille-miglia-32367.firebaseapp.com",
+  projectId: "mille-miglia-32367",
+  storageBucket: "mille-miglia-32367.firebasestorage.app",
+  messagingSenderId: "306449534436",
+  appId: "1:306449534436:web:8f4a86ee41e14a0068cbf1",
+}, "antigo");
+const NOVO = initializeApp({
+  apiKey: "AIzaSyCENVvrfy9G25h80pAXvWcn2_lXY1AJRS8",
+  authDomain: "daytona-d4af5.firebaseapp.com",
+  projectId: "daytona-d4af5",
+  storageBucket: "daytona-d4af5.firebasestorage.app",
+  messagingSenderId: "649886099584",
+  appId: "1:649886099584:web:9c5df59acdfed913855e65",
+}, "novo");
+
+const COLECOES = ["daytona_imoveis", "daytona_lancamentos", "daytona_saldos", "daytona_parametros"];
+const PASTA = "daytona";
+const dbA = getFirestore(ANTIGO), dbN = getFirestore(NOVO);
+const stA = getStorage(ANTIGO), stN = getStorage(NOVO);
+const authN = getAuth(NOVO);
+
+const $ = (id) => document.getElementById(id);
+const logEl = $("log");
+const log = (msg, cls = "") => {
+  logEl.style.display = "block";
+  const linha = document.createElement("div");
+  if (cls) linha.className = cls;
+  linha.textContent = msg;
+  logEl.appendChild(linha);
+  logEl.scrollTop = logEl.scrollHeight;
+};
+
+$("btn-entrar").onclick = async () => {
+  try { await signInWithPopup(authN, new GoogleAuthProvider()); }
+  catch (e) { log("Não foi possível entrar: " + e.message, "erro"); }
+};
+
+onAuthStateChanged(authN, (user) => {
+  if (!user) return;
+  $("quem").innerHTML = `Conectada como <b>${user.email}</b>.`;
+  $("acoes").innerHTML = `<button id="btn-copiar">Copiar dados</button>`;
+  $("lbl-anexos").style.display = "flex";
+  $("btn-copiar").onclick = copiar;
+});
+
+async function copiar() {
+  const btn = $("btn-copiar");
+  btn.disabled = true; btn.textContent = "Copiando...";
+  logEl.innerHTML = "";
+  try {
+    // 1. ler tudo do projeto antigo
+    const dados = {};
+    for (const c of COLECOES) {
+      try {
+        const snap = await getDocs(collection(dbA, c));
+        dados[c] = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+        log(`Lido do projeto antigo: ${c} (${dados[c].length})`);
+      } catch (e) {
+        if (c === "daytona_parametros") { dados[c] = []; continue; }
+        throw new Error(`Não consegui ler ${c} do Firebase da Mille Miglia (${e.message}). As regras de lá precisam liberar a leitura durante a cópia.`);
+      }
+    }
+
+    // 2. conferir o projeto novo
+    const jaTem = [];
+    for (const c of COLECOES) {
+      const snap = await getDocs(collection(dbN, c));
+      if (snap.size) jaTem.push(`${c} (${snap.size})`);
+    }
+    if (jaTem.length && !confirm(`O projeto novo já tem dados: ${jaTem.join(", ")}.\n\nDocumentos com o mesmo código serão sobrescritos e os outros mantidos. Continuar?`)) {
+      log("Cópia cancelada.", "aviso"); return;
+    }
+
+    // 3. gravar no projeto novo, com os mesmos IDs
+    for (const c of COLECOES) {
+      const docs = dados[c];
+      for (let i = 0; i < docs.length; i += 400) {
+        const b = writeBatch(dbN);
+        docs.slice(i, i + 400).forEach(d => b.set(doc(dbN, c, d.id), d.data));
+        await b.commit();
+      }
+      if (docs.length) log(`Gravado no projeto novo: ${c} (${docs.length})`, "ok");
+    }
+
+    // 4. anexos
+    if ($("chk-anexos").checked) {
+      let ok = 0, falhas = 0, pastas;
+      try { pastas = (await listAll(ref(stA, PASTA))).prefixes; }
+      catch (e) { log(`Não consegui listar os anexos antigos (${e.message}).`, "erro"); pastas = []; }
+      for (const p of pastas) {
+        const itens = (await listAll(p)).items;
+        for (const it of itens) {
+          try {
+            const [blob, meta] = await Promise.all([getBlob(it), getMetadata(it)]);
+            await uploadBytes(ref(stN, it.fullPath), blob, { contentType: meta.contentType });
+            ok++;
+          } catch (e) {
+            falhas++;
+            log(`Falhou: ${it.fullPath} (${e.code || e.message})`, "erro");
+          }
+        }
+      }
+      log(`Anexos copiados: ${ok}${falhas ? `, com ${falhas} falha(s)` : ""}`, falhas ? "aviso" : "ok");
+    }
+
+    log("Pronto! Abra o app e confira os números.", "ok");
+    btn.textContent = "Copiado";
+  } catch (e) {
+    log(e.message, "erro");
+    btn.disabled = false; btn.textContent = "Tentar de novo";
+  }
+}
+</script>
+</body>
+</html>

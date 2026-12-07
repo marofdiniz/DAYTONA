@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function temAcesso() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && (request.auth.token.email.lower() in ['marofdiniz@gmail.com']
+            || firestore.exists(/databases/(default)/documents/daytona_acessos/$(request.auth.token.email.lower())));
+    }
+    match /{arquivo=**} {
+      allow read, delete: if temAcesso();
+      allow write: if temAcesso() && request.resource.size < 10 * 1024 * 1024;
+    }
+  }
+}

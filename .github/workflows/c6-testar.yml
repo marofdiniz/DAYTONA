@@ -1,0 +1,29 @@
+name: Testar conexão com o C6
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Ambiente do C6"
+        type: choice
+        options: [producao, sandbox]
+        default: producao
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node c6-testar.mjs
+        env:
+          C6_AMBIENTE: ${{ inputs.ambiente }}
+          C6_DAYTONA_CLIENT_ID: ${{ secrets.C6_DAYTONA_CLIENT_ID }}
+          C6_DAYTONA_CLIENT_SECRET: ${{ secrets.C6_DAYTONA_CLIENT_SECRET }}
+          C6_DAYTONA_CERT: ${{ secrets.C6_DAYTONA_CERT }}
+          C6_DAYTONA_KEY: ${{ secrets.C6_DAYTONA_KEY }}
+          C6_PROD_DAYTONA_CLIENT_ID: ${{ secrets.C6_PROD_DAYTONA_CLIENT_ID }}
+          C6_PROD_DAYTONA_CLIENT_SECRET: ${{ secrets.C6_PROD_DAYTONA_CLIENT_SECRET }}
+          C6_PROD_DAYTONA_CERT: ${{ secrets.C6_PROD_DAYTONA_CERT }}
+          C6_PROD_DAYTONA_KEY: ${{ secrets.C6_PROD_DAYTONA_KEY }}
+          C6_PROD_DAYTONA_PIX_CHAVE: ${{ secrets.C6_PROD_DAYTONA_PIX_CHAVE }}
