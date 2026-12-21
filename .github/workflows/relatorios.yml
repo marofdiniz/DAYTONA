@@ -39,3 +39,5 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RELATORIO_PARA: ${{ secrets.RELATORIO_PARA }}
           RELATORIO_DE: ${{ secrets.RELATORIO_DE }}
+          GMAIL_USUARIO: ${{ secrets.GMAIL_USUARIO }}
+          GMAIL_SENHA_APP: ${{ secrets.GMAIL_SENHA_APP }}
