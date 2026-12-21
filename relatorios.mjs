@@ -27,4 +27,4 @@ if (email.vazio) { console.log("Nada a lembrar hoje."); process.exit(0); }
 console.log("Assunto:", email.assunto);
 if (dry) { console.log("Só simulação: não enviei. Tamanho do HTML:", email.html.length); process.exit(0); }
 const r = await enviarEmail(email);
-console.log("Enviado para", r.destino.join(", "));
+console.log(`Enviado via ${r.via} para`, r.destino.join(", "));

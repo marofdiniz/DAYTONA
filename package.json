@@ -2,6 +2,11 @@
   "name": "daytona",
   "private": true,
   "type": "module",
-  "scripts": { "check": "node --check relatorios.mjs && node --check c6-testar.mjs" },
-  "dependencies": { "firebase-admin": "^12.7.0" }
+  "scripts": {
+    "check": "node --check relatorios.mjs && node --check c6-testar.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "nodemailer": "^6.10.1"
+  }
 }
