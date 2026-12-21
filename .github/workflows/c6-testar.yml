@@ -10,6 +10,9 @@ on:
       client_id:
         description: "Client ID para testar (opcional; vazio = o do secret)"
         required: false
+      client_secret:
+        description: "Client Secret para testar (opcional; vazio = o do secret)"
+        required: false
 jobs:
   testar:
     runs-on: ubuntu-latest
@@ -18,10 +21,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Esconde os valores informados no log
+        run: |
+          S=$(jq -r '.inputs.client_secret // empty' "$GITHUB_EVENT_PATH"); [ -n "$S" ] && echo "::add-mask::$S" || true
       - run: node c6-testar.mjs
         env:
           C6_AMBIENTE: ${{ inputs.ambiente }}
           C6_CLIENT_ID_TESTE: ${{ inputs.client_id }}
+          C6_CLIENT_SECRET_TESTE: ${{ inputs.client_secret }}
           C6_DAYTONA_CLIENT_ID: ${{ secrets.C6_DAYTONA_CLIENT_ID }}
           C6_DAYTONA_CLIENT_SECRET: ${{ secrets.C6_DAYTONA_CLIENT_SECRET }}
           C6_DAYTONA_CERT: ${{ secrets.C6_DAYTONA_CERT }}
