@@ -7,6 +7,9 @@ on:
         type: choice
         options: [producao, sandbox]
         default: producao
+      client_id:
+        description: "Client ID para testar (opcional; vazio = o do secret)"
+        required: false
 jobs:
   testar:
     runs-on: ubuntu-latest
@@ -18,6 +21,7 @@ jobs:
       - run: node c6-testar.mjs
         env:
           C6_AMBIENTE: ${{ inputs.ambiente }}
+          C6_CLIENT_ID_TESTE: ${{ inputs.client_id }}
           C6_DAYTONA_CLIENT_ID: ${{ secrets.C6_DAYTONA_CLIENT_ID }}
           C6_DAYTONA_CLIENT_SECRET: ${{ secrets.C6_DAYTONA_CLIENT_SECRET }}
           C6_DAYTONA_CERT: ${{ secrets.C6_DAYTONA_CERT }}

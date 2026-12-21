@@ -8,6 +8,7 @@ for (const k of ["CLIENT_ID", "CLIENT_SECRET", "CERT", "KEY"]) {
   if (!process.env[pre + k]) { console.error(`Falta o secret ${pre + k}.`); process.exit(1); }
   process.env["C6_" + k] = process.env[pre + k];
 }
+if (process.env.C6_CLIENT_ID_TESTE?.trim()) { process.env.C6_CLIENT_ID = process.env.C6_CLIENT_ID_TESTE.trim(); console.log("Usando o Client ID informado no teste."); }
 const { token, get, host } = await import("./lib/c6.mjs");
 console.log(`Ambiente: ${amb} (${host()})`);
 const mascara = (v) => { v = String(v).trim(); return `${v.length} caracteres, começa com "${v.slice(0, 4)}"`; };
