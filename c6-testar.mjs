@@ -10,7 +10,11 @@ for (const k of ["CLIENT_ID", "CLIENT_SECRET", "CERT", "KEY"]) {
 }
 const { token, get, host } = await import("./lib/c6.mjs");
 console.log(`Ambiente: ${amb} (${host()})`);
-const t = await token();
+const mascara = (v) => { v = String(v).trim(); return `${v.length} caracteres, começa com "${v.slice(0, 4)}"`; };
+console.log("Client ID:", mascara(process.env.C6_CLIENT_ID), "| Client secret:", String(process.env.C6_CLIENT_SECRET).trim().length, "caracteres");
+let t;
+try { t = await token(); }
+catch (e) { console.error(e.message, "Resposta do C6:", JSON.stringify(e.detalhe)); process.exit(1); }
 console.log("Login OK. Escopos:", t.scope || "(nenhum informado)");
 const iso = (d) => d.toISOString().slice(0, 10);
 const fim = new Date(Date.now() - 3 * 3600e3), ini = new Date(fim - 29 * 864e5);
